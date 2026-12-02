@@ -1496,6 +1496,15 @@
                 </div>
               </el-form-item>
 
+              <!-- 流式窗口天数：非日频表分片预热上界，顶层字段 -->
+              <el-form-item label="流式窗口天数">
+                <el-input-number v-model="advancedOptions.streamingWindowDays" :min="1" :max="1500" :step="10" controls-position="right" placeholder="默认 60" style="width: 220px;" />
+                <div class="form-hint">
+                  <el-icon><InfoFilled /></el-icon>
+                  仅分钟级/非日频数据需要（交易日），留空由引擎按 60 处理
+                </div>
+              </el-form-item>
+
               <!-- 参数扫描 -->
               <el-form-item label="参数扫描">
                 <el-switch v-model="advancedOptions.parameterScan.enabled" active-text="开启参数扫描" />
@@ -4403,6 +4412,7 @@ const backtestForm = reactive({
 const advancedOptions = reactive({
   memoryLimitMb: null as number | null,
   warmupDays: null as number | null,
+  streamingWindowDays: null as number | null,
   parameterScan: {
     enabled: false,
     grid: [] as Array<{ key: string; values: string }>,
@@ -4764,6 +4774,7 @@ const openBatchBacktest = async () => {
   // 重置高级选项里的数值项（udfList / parameterScan 是用户精心配置的，保留不清）
   advancedOptions.memoryLimitMb = null
   advancedOptions.warmupDays = null
+  advancedOptions.streamingWindowDays = null
   backtestDialogVisible.value = true
 }
 
@@ -4910,6 +4921,11 @@ const submitBacktest = async () => {
         ...(advancedOptions.memoryLimitMb ? { memory_limit_mb: advancedOptions.memoryLimitMb } : {}),
         ...(advancedOptions.warmupDays ? { warmup_days: advancedOptions.warmupDays } : {})
       }
+    }
+
+    // 流式窗口天数（顶层字段，独立于 calc_options）
+    if (advancedOptions.streamingWindowDays) {
+      data.streaming_window_days = advancedOptions.streamingWindowDays
     }
 
     // 自定义算子（非空时传）

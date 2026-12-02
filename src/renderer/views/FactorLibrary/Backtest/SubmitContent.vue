@@ -851,6 +851,14 @@
                   留空则引擎自动（默认 60，上限 750）
                 </div>
               </div>
+              <div class="warmup-option" style="margin-top: 12px;">
+                <span style="margin-right: 8px;">流式窗口天数</span>
+                <el-input-number v-model="streamingWindowDays" :min="1" :max="1500" :step="10" controls-position="right" placeholder="默认 60" style="width: 160px;" />
+                <div class="form-hint">
+                  <el-icon><InfoFilled /></el-icon>
+                  仅分钟级/非日频数据需要，填因子实际最大滚动窗口（交易日），日频可留空
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1324,6 +1332,8 @@ const calcOptions = ref([
 
 // 预热天数（高级选项，留空则引擎自动，默认 60，上限 750）
 const warmupDays = ref<number | null>(null)
+// 流式窗口天数（非日频表分片预热上界，留空则引擎按 60）
+const streamingWindowDays = ref<number | null>(null)
 
 // 内存预算（MB，留空走引擎默认 4096）
 const memoryLimitMb = ref<number | null>(null)
@@ -2398,6 +2408,8 @@ const handleSubmit = async () => {
           warmup_days: warmupDays.value || undefined,
           memory_limit_mb: memoryLimitMb.value || undefined
         },
+        // 流式窗口天数：顶层字段，不进 calc_options（serde 只读顶层，放错位置会被静默忽略）
+        streaming_window_days: streamingWindowDays.value || undefined,
       }))
       
       // 因子配置（二选一）

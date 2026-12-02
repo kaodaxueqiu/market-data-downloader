@@ -556,6 +556,9 @@
                 <el-descriptions-item label="预热天数" v-if="taskDetail.task_config.calc_options?.warmup_days">
                   {{ taskDetail.task_config.calc_options.warmup_days }}
                 </el-descriptions-item>
+                <el-descriptions-item label="流式窗口天数" v-if="taskDetail.task_config.streaming_window_days">
+                  {{ taskDetail.task_config.streaming_window_days }}
+                </el-descriptions-item>
                 <el-descriptions-item label="参数扫描" v-if="taskDetail.task_config.parameter_scan">
                   已开启（最多 {{ taskDetail.task_config.parameter_scan.max_candidates }} 组候选）
                 </el-descriptions-item>
@@ -708,6 +711,7 @@ const hasAdvancedConfig = computed(() => {
   return !!(
     cfg.calc_options?.memory_limit_mb ||
     cfg.calc_options?.warmup_days ||
+    cfg.streaming_window_days ||
     cfg.parameter_scan ||
     cfg.udfs?.length
   )

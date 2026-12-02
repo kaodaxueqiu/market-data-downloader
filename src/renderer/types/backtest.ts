@@ -56,6 +56,7 @@ export interface BacktestSubmitRequest {
   universe: any
   backtest_params: any
   calc_options?: CalcOptions
+  streaming_window_days?: number                          // 流式窗口天数（顶层，非 calc_options），1~1500 交易日，缺省引擎按 60
   research_mode?: 'research' | 'admission' | 'upgrade'
   admission_pool?: string                                 // 审核池，缺省 zz1000
   upgrade_target_factor_id?: string                       // 升级模式必填：目标已入库因子
