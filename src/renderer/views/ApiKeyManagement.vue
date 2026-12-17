@@ -112,6 +112,14 @@
           </template>
         </el-table-column>
         
+        <el-table-column label="研究成果范围" width="112">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.research_can_view?.includes('*') ? 'success' : (row.research_can_view?.length ? 'warning' : 'info')">
+              {{ row.research_can_view?.includes('*') ? '全部' : (row.research_can_view?.length ? `${row.research_can_view.length} 人` : '未授权') }}
+            </el-tag>
+          </template>
+        </el-table-column>
+
         <el-table-column label="操作" width="450" fixed="right">
           <template #default="{ row }">
             <div style="display: flex; gap: 8px;">
@@ -220,6 +228,12 @@
             {{ cat.name }} ({{ getSelectedInCategory(cat.code) }}/{{ getCategoryPermissions(cat.code).length }})
           </el-button>
           <el-button
+            :type="activePermissionCategory === 'research_scope' ? 'primary' : ''"
+            @click="activePermissionCategory = 'research_scope'"
+          >
+            研究成果数据范围 ({{ researchScopeSummary }})
+          </el-button>
+          <el-button
             :type="activePermissionCategory === 'basic' ? 'primary' : ''"
             @click="activePermissionCategory = 'basic'"
           >
@@ -319,6 +333,43 @@
                     </template>
                   </el-table-column>
                 </el-table>
+              </div>
+
+              <!-- 研究成果数据范围 -->
+              <div v-else-if="activePermissionCategory === 'research_scope'" style="padding: 20px;">
+                <el-alert
+                  type="info"
+                  :closable="false"
+                  show-icon
+                  style="margin-bottom: 16px;"
+                  title="控制该用户在「研究成果」菜单里能看到哪些研究员的回测记录。未配置时该用户无法访问研究成果接口。"
+                />
+                <el-form label-width="120px" style="max-width: 640px;">
+                  <el-form-item label="可见范围">
+                    <el-radio-group v-model="researchScopeMode">
+                      <el-radio value="none">不授权</el-radio>
+                      <el-radio value="all">可查看全部研究员</el-radio>
+                      <el-radio value="custom">可查看指定研究员</el-radio>
+                    </el-radio-group>
+                  </el-form-item>
+                  <el-form-item v-if="researchScopeMode === 'custom'" label="选择研究员">
+                    <el-checkbox-group
+                      v-model="selectedResearchViewers"
+                      style="display: flex; flex-wrap: wrap; gap: 4px 20px;"
+                    >
+                      <el-checkbox
+                        v-for="name in researcherOptions"
+                        :key="name"
+                        :value="name"
+                      >
+                        {{ name }}
+                      </el-checkbox>
+                    </el-checkbox-group>
+                    <div style="margin-top: 8px; font-size: 12px; color: #909399;">
+                      研究员名称取自 API Key 列表的「名称」字段（即回测任务落库的 user_id）
+                    </div>
+                  </el-form-item>
+                </el-form>
               </div>
 
               <!-- 基础配置 -->
@@ -830,6 +881,8 @@ interface ApiKeyItem {
   }
   // 🆕 数据库账号及其实时状态
   database_accounts?: DbAccountState[] | null
+  // 🆕 研究成果数据范围（可直接查看的研究员名，["*"] 表示全部）
+  research_can_view?: string[]
 }
 
 interface DbAccountState {
@@ -865,6 +918,27 @@ const basicConfig = ref({
   description: '',
   data_level: 'L2',
   rate_limit: -1
+})
+
+// 研究成果数据范围
+const researchScopeMode = ref<'none' | 'all' | 'custom'>('none')
+const selectedResearchViewers = ref<string[]>([])
+
+// 可选研究员名单（取自 API Key 名称，即回测任务落库的 user_id）
+// 已保存但不在当前 Key 列表里的历史名称也保留，避免勾选模式下列表看不到被静默丢弃
+const researcherOptions = computed(() => {
+  const names: string[] = Array.from(new Set(apiKeys.value.map((k: any) => k.name).filter(Boolean)))
+  for (const v of selectedResearchViewers.value) {
+    if (!names.includes(v)) names.push(v)
+  }
+  return names
+})
+
+const researchScopeSummary = computed(() => {
+  if (!selectedPermissionKey.value) return '-'
+  if (researchScopeMode.value === 'all') return '全部'
+  if (researchScopeMode.value === 'custom') return `${selectedResearchViewers.value.length} 人`
+  return '未授权'
 })
 
 // Tab 3: 数据库配置相关
@@ -1076,7 +1150,8 @@ const loadApiKeys = async () => {
         phone: key.phone || '',
         company: key.company || '',
         expires_at: key.expires_at || '',
-        database_accounts: key.database_accounts || null
+        database_accounts: key.database_accounts || null,
+        research_can_view: key.research_can_view || []
       }))
       console.log(`✅ 加载了 ${apiKeys.value.length} 个API Key`)
     } else {
@@ -1552,12 +1627,14 @@ const unselectAllCategoryPermissions = (category: string) => {
 const resetCurrentPermissions = () => {
   if (activePermissionCategory.value === 'menu') resetMenuPermissions()
   else if (activePermissionCategory.value === 'basic') resetBasicConfig()
+  else if (activePermissionCategory.value === 'research_scope') resetResearchScope()
   else if (apiCategories.value.some(c => c.code === activePermissionCategory.value)) resetApiPermissions()
 }
 
 const saveCurrentPermissions = () => {
   if (activePermissionCategory.value === 'menu') saveMenuPermissions()
   else if (activePermissionCategory.value === 'basic') saveBasicConfig()
+  else if (activePermissionCategory.value === 'research_scope') saveResearchScope()
   else if (apiCategories.value.some(c => c.code === activePermissionCategory.value)) saveApiPermissions()
 }
 
@@ -1725,6 +1802,54 @@ const saveBasicConfig = async () => {
   }
 }
 
+// 重置研究成果数据范围（恢复到原始状态）
+const resetResearchScope = () => {
+  const canView: string[] = permissionConfig.value?.research_can_view || []
+  if (canView.includes('*')) {
+    researchScopeMode.value = 'all'
+    selectedResearchViewers.value = []
+  } else if (canView.length > 0) {
+    researchScopeMode.value = 'custom'
+    selectedResearchViewers.value = [...canView]
+  } else {
+    researchScopeMode.value = 'none'
+    selectedResearchViewers.value = []
+  }
+}
+
+// 保存研究成果数据范围
+const saveResearchScope = async () => {
+  if (!selectedPermissionKey.value) {
+    ElMessage.error('请先选择用户')
+    return
+  }
+  if (researchScopeMode.value === 'custom' && selectedResearchViewers.value.length === 0) {
+    ElMessage.warning('请至少选择一个研究员，或改为「不授权」')
+    return
+  }
+  const research_can_view =
+    researchScopeMode.value === 'all'
+      ? ['*']
+      : researchScopeMode.value === 'custom'
+        ? [...selectedResearchViewers.value]
+        : []
+
+  try {
+    const result = await window.electronAPI.config.patchPermissionConfig(
+      selectedPermissionKey.value,
+      { research_can_view }
+    )
+    if (result.success) {
+      ElMessage.success('研究成果数据范围保存成功！')
+      await loadUserPermissions()
+    } else {
+      ElMessage.error(result.error || '保存失败')
+    }
+  } catch (error: any) {
+    ElMessage.error('保存失败: ' + error.message)
+  }
+}
+
 // 加载权限注册表（系统所有可用权限）
 const loadPermissionRegistry = async () => {
   if (permissionRegistry.value) return  // 已加载过，直接返回
@@ -1754,6 +1879,8 @@ const loadUserPermissions = async () => {
     selectedApiPermissions.value = []
     basicConfig.value = { name: '', description: '', data_level: 'L2', rate_limit: -1 }
     permissionConfig.value = null
+    researchScopeMode.value = 'none'
+    selectedResearchViewers.value = []
     return
   }
   
@@ -1820,6 +1947,19 @@ const loadUserPermissions = async () => {
         data_level: result.data.data_level || 'L2',
         rate_limit: result.data.rate_limit ?? -1
       }
+
+      // 填充研究成果数据范围（未配置按不授权处理）
+      const canView: string[] = result.data.research_can_view || []
+      if (canView.includes('*')) {
+        researchScopeMode.value = 'all'
+        selectedResearchViewers.value = []
+      } else if (canView.length > 0) {
+        researchScopeMode.value = 'custom'
+        selectedResearchViewers.value = [...canView]
+      } else {
+        researchScopeMode.value = 'none'
+        selectedResearchViewers.value = []
+      }
       
       console.log('✅ 用户权限已加载')
       console.log('  - 菜单权限:', selectedMenuPermissions.value)
@@ -1842,6 +1982,9 @@ const handleTabChange = async (tabName: string) => {
     // 切换到权限配置Tab，立即加载菜单定义和权限注册表
     await loadAllMenus()
     loadPermissionRegistry()
+  } else if (tabName === 'list') {
+    // 切回列表Tab，刷新列表（权限配置保存后研究成果范围等字段要同步）
+    loadApiKeys()
   }
 }
 

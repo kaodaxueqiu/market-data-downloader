@@ -7291,7 +7291,7 @@ ipcMain.handle('research:getDetail', async (_event, factorId: string) => {
 
     const axios = require('axios')
     const response = await axios.get(
-      `${RESEARCH_API_BASE}/${factorId}`,
+      `${RESEARCH_API_BASE}/detail/${factorId}`,
       {
         headers: {
           'X-API-Key': apiKey
@@ -7409,7 +7409,7 @@ ipcMain.handle('research:getResult', async (_event, factorId: string) => {
 
     const axios = require('axios')
     const response = await axios.get(
-      `${RESEARCH_API_BASE}/${factorId}/result`,
+      `${RESEARCH_API_BASE}/detail/${factorId}/result`,
       {
         headers: {
           'X-API-Key': apiKey
