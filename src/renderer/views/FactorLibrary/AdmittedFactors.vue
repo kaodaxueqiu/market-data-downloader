@@ -69,6 +69,14 @@
             <el-table-column label="覆盖区间" min-width="180">
               <template #default="{ row }">{{ row.date_from || '-' }} 至 {{ row.date_to || '-' }}</template>
             </el-table-column>
+            <el-table-column label="档位" width="90" align="center">
+              <template #default="{ row }">
+                <el-tag v-if="row.tier != null" size="small" :type="tierTagType(row.tier)">
+                  第 {{ row.tier }} 档
+                </el-tag>
+                <span v-else class="muted">—</span>
+              </template>
+            </el-table-column>
             <el-table-column label="行数" min-width="100" align="right">
               <template #default="{ row }">{{ formatInteger(row.row_count) }}</template>
             </el-table-column>
@@ -108,6 +116,10 @@
             <el-descriptions-item label="因子 ID">{{ detail.factor_id }}</el-descriptions-item>
             <el-descriptions-item label="所属账号">{{ detail.owner_id }}</el-descriptions-item>
             <el-descriptions-item label="审核池">{{ poolLabel(detail.pool) }}</el-descriptions-item>
+            <el-descriptions-item label="档位">
+              <el-tag v-if="detail.tier != null" size="small" :type="tierTagType(detail.tier)">第 {{ detail.tier }} 档</el-tag>
+              <span v-else>—</span>
+            </el-descriptions-item>
             <el-descriptions-item label="当前版本">v{{ detail.current_version ?? '-' }}（历史 {{ detail.version_count ?? '-' }} 版）</el-descriptions-item>
             <el-descriptions-item label="owner_source">{{ detail.owner_source || '-' }}</el-descriptions-item>
             <el-descriptions-item label="入库任务 ID">{{ detail.admitted_task_id }}</el-descriptions-item>
@@ -137,6 +149,7 @@
                     <el-tag v-if="ver.status === 'active'" size="small" type="success">生效中</el-tag>
                     <el-tag v-else-if="ver.status === 'superseded'" size="small" type="info">已升级</el-tag>
                     <el-tag v-else size="small" type="danger">失败</el-tag>
+                    <el-tag v-if="ver.tier != null" size="small" :type="tierTagType(ver.tier)">第 {{ ver.tier }} 档</el-tag>
                     <span v-if="ver.parent_version != null" class="muted">由 v{{ ver.parent_version }} 升级</span>
                   </div>
                   <div class="timeline-meta">
@@ -245,6 +258,14 @@ const formatDate = (value?: string | null) => {
   if (!value) return '-'
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
+}
+const tierTagType = (tier?: number | null): 'success' | 'primary' | 'warning' | 'info' => {
+  switch (tier) {
+    case 1: return 'success'
+    case 2: return 'primary'
+    case 3: return 'warning'
+    default: return 'info'
+  }
 }
 const eventLabel = (event: string) => ({
   admitted: '首次入库',

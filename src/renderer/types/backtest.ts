@@ -255,6 +255,8 @@ export interface AdmittedFactor {
   current_version?: number
   version_count?: number
   status?: 'active' | 'superseded' | 'failed'
+  /** 入库档位 1~4（1 最高档）；未通过 / 旧结构因子为 null */
+  tier?: number | null
 }
 
 export interface AdmittedFactorListResponse {
@@ -273,6 +275,8 @@ export interface AdmittedFactorVersion {
   owner_id: string
   decision: string
   status: 'active' | 'superseded' | 'failed'
+  /** 该版本入库时的审核档位 1~4；历史补齐版本 / 已删除版本为 null */
+  tier?: number | null
   config_version?: string
   upgrade_of_task_id?: string | null
   metrics?: AdmittedFactorMetrics
