@@ -491,6 +491,7 @@ const childTitles: Record<string, string[]> = {
   '/factor-library/backtest/result': ['因子库', '任务详情'],
   '/factor-library/expression-dict': ['因子库', '表达式字典'],
   '/factor-library/research-results': ['因子库', '研究成果'],
+  '/factor-library/admitted-factors-global': ['因子库', '已入库因子'],
   '/factor-library/engine-config': ['因子库', '回测引擎配置'],
   '/factor-library/engine-config/cache': ['因子库', '回测引擎配置'],
   '/factor-library/engine-config/dict-sync': ['因子库', '回测引擎配置'],

@@ -120,6 +120,14 @@
           </template>
         </el-table-column>
 
+        <el-table-column label="已入库因子范围" width="128">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.admitted_can_view?.includes('*') ? 'success' : (row.admitted_can_view?.length ? 'warning' : 'info')">
+              {{ row.admitted_can_view?.includes('*') ? '全部' : (row.admitted_can_view?.length ? `${row.admitted_can_view.length} 人` : '未授权') }}
+            </el-tag>
+          </template>
+        </el-table-column>
+
         <el-table-column label="操作" width="450" fixed="right">
           <template #default="{ row }">
             <div style="display: flex; gap: 8px;">
@@ -232,6 +240,12 @@
             @click="activePermissionCategory = 'research_scope'"
           >
             研究成果数据范围 ({{ researchScopeSummary }})
+          </el-button>
+          <el-button
+            :type="activePermissionCategory === 'admitted_scope' ? 'primary' : ''"
+            @click="activePermissionCategory = 'admitted_scope'"
+          >
+            已入库因子数据范围 ({{ admittedScopeSummary }})
           </el-button>
           <el-button
             :type="activePermissionCategory === 'basic' ? 'primary' : ''"
@@ -367,6 +381,43 @@
                     </el-checkbox-group>
                     <div style="margin-top: 8px; font-size: 12px; color: #909399;">
                       研究员名称取自 API Key 列表的「名称」字段（即回测任务落库的 user_id）
+                    </div>
+                  </el-form-item>
+                </el-form>
+              </div>
+
+              <!-- 已入库因子数据范围 -->
+              <div v-else-if="activePermissionCategory === 'admitted_scope'" style="padding: 20px;">
+                <el-alert
+                  type="info"
+                  :closable="false"
+                  show-icon
+                  style="margin-bottom: 16px;"
+                  title="控制该用户在「已入库因子」菜单（全局视角）里能看到哪些研究员的已入库因子。需同时具备菜单权限和接口权限；未配置数据范围时无法访问该接口。"
+                />
+                <el-form label-width="120px" style="max-width: 640px;">
+                  <el-form-item label="可见范围">
+                    <el-radio-group v-model="admittedScopeMode">
+                      <el-radio value="none">不授权</el-radio>
+                      <el-radio value="all">可查看全部研究员</el-radio>
+                      <el-radio value="custom">可查看指定研究员</el-radio>
+                    </el-radio-group>
+                  </el-form-item>
+                  <el-form-item v-if="admittedScopeMode === 'custom'" label="选择研究员">
+                    <el-checkbox-group
+                      v-model="selectedAdmittedViewers"
+                      style="display: flex; flex-wrap: wrap; gap: 4px 20px;"
+                    >
+                      <el-checkbox
+                        v-for="name in researcherOptions"
+                        :key="name"
+                        :value="name"
+                      >
+                        {{ name }}
+                      </el-checkbox>
+                    </el-checkbox-group>
+                    <div style="margin-top: 8px; font-size: 12px; color: #909399;">
+                      研究员名称取自 API Key 列表的「名称」字段（即因子归属的 owner_id）
                     </div>
                   </el-form-item>
                 </el-form>
@@ -883,6 +934,8 @@ interface ApiKeyItem {
   database_accounts?: DbAccountState[] | null
   // 🆕 研究成果数据范围（可直接查看的研究员名，["*"] 表示全部）
   research_can_view?: string[]
+  // 🆕 已入库因子（全局视角）可见研究员名单，["*"] 表示全部
+  admitted_can_view?: string[]
 }
 
 interface DbAccountState {
@@ -924,11 +977,15 @@ const basicConfig = ref({
 const researchScopeMode = ref<'none' | 'all' | 'custom'>('none')
 const selectedResearchViewers = ref<string[]>([])
 
+// 已入库因子（全局视角）数据范围
+const admittedScopeMode = ref<'none' | 'all' | 'custom'>('none')
+const selectedAdmittedViewers = ref<string[]>([])
+
 // 可选研究员名单（取自 API Key 名称，即回测任务落库的 user_id）
 // 已保存但不在当前 Key 列表里的历史名称也保留，避免勾选模式下列表看不到被静默丢弃
 const researcherOptions = computed(() => {
   const names: string[] = Array.from(new Set(apiKeys.value.map((k: any) => k.name).filter(Boolean)))
-  for (const v of selectedResearchViewers.value) {
+  for (const v of [...selectedResearchViewers.value, ...selectedAdmittedViewers.value]) {
     if (!names.includes(v)) names.push(v)
   }
   return names
@@ -938,6 +995,13 @@ const researchScopeSummary = computed(() => {
   if (!selectedPermissionKey.value) return '-'
   if (researchScopeMode.value === 'all') return '全部'
   if (researchScopeMode.value === 'custom') return `${selectedResearchViewers.value.length} 人`
+  return '未授权'
+})
+
+const admittedScopeSummary = computed(() => {
+  if (!selectedPermissionKey.value) return '-'
+  if (admittedScopeMode.value === 'all') return '全部'
+  if (admittedScopeMode.value === 'custom') return `${selectedAdmittedViewers.value.length} 人`
   return '未授权'
 })
 
@@ -1151,7 +1215,8 @@ const loadApiKeys = async () => {
         company: key.company || '',
         expires_at: key.expires_at || '',
         database_accounts: key.database_accounts || null,
-        research_can_view: key.research_can_view || []
+        research_can_view: key.research_can_view || [],
+        admitted_can_view: key.admitted_can_view || []
       }))
       console.log(`✅ 加载了 ${apiKeys.value.length} 个API Key`)
     } else {
@@ -1628,6 +1693,7 @@ const resetCurrentPermissions = () => {
   if (activePermissionCategory.value === 'menu') resetMenuPermissions()
   else if (activePermissionCategory.value === 'basic') resetBasicConfig()
   else if (activePermissionCategory.value === 'research_scope') resetResearchScope()
+  else if (activePermissionCategory.value === 'admitted_scope') resetAdmittedScope()
   else if (apiCategories.value.some(c => c.code === activePermissionCategory.value)) resetApiPermissions()
 }
 
@@ -1635,6 +1701,7 @@ const saveCurrentPermissions = () => {
   if (activePermissionCategory.value === 'menu') saveMenuPermissions()
   else if (activePermissionCategory.value === 'basic') saveBasicConfig()
   else if (activePermissionCategory.value === 'research_scope') saveResearchScope()
+  else if (activePermissionCategory.value === 'admitted_scope') saveAdmittedScope()
   else if (apiCategories.value.some(c => c.code === activePermissionCategory.value)) saveApiPermissions()
 }
 
@@ -1850,6 +1917,54 @@ const saveResearchScope = async () => {
   }
 }
 
+// 重置已入库因子数据范围
+const resetAdmittedScope = () => {
+  const canView: string[] = permissionConfig.value?.admitted_can_view || []
+  if (canView.includes('*')) {
+    admittedScopeMode.value = 'all'
+    selectedAdmittedViewers.value = []
+  } else if (canView.length > 0) {
+    admittedScopeMode.value = 'custom'
+    selectedAdmittedViewers.value = [...canView]
+  } else {
+    admittedScopeMode.value = 'none'
+    selectedAdmittedViewers.value = []
+  }
+}
+
+// 保存已入库因子数据范围
+const saveAdmittedScope = async () => {
+  if (!selectedPermissionKey.value) {
+    ElMessage.error('请先选择用户')
+    return
+  }
+  if (admittedScopeMode.value === 'custom' && selectedAdmittedViewers.value.length === 0) {
+    ElMessage.warning('请至少选择一个研究员，或改为「不授权」')
+    return
+  }
+  const admitted_can_view =
+    admittedScopeMode.value === 'all'
+      ? ['*']
+      : admittedScopeMode.value === 'custom'
+        ? [...selectedAdmittedViewers.value]
+        : []
+
+  try {
+    const result = await window.electronAPI.config.patchPermissionConfig(
+      selectedPermissionKey.value,
+      { admitted_can_view }
+    )
+    if (result.success) {
+      ElMessage.success('已入库因子数据范围保存成功！')
+      await loadUserPermissions()
+    } else {
+      ElMessage.error(result.error || '保存失败')
+    }
+  } catch (error: any) {
+    ElMessage.error('保存失败: ' + error.message)
+  }
+}
+
 // 加载权限注册表（系统所有可用权限）
 const loadPermissionRegistry = async () => {
   if (permissionRegistry.value) return  // 已加载过，直接返回
@@ -1881,6 +1996,8 @@ const loadUserPermissions = async () => {
     permissionConfig.value = null
     researchScopeMode.value = 'none'
     selectedResearchViewers.value = []
+    admittedScopeMode.value = 'none'
+    selectedAdmittedViewers.value = []
     return
   }
   
@@ -1959,6 +2076,19 @@ const loadUserPermissions = async () => {
       } else {
         researchScopeMode.value = 'none'
         selectedResearchViewers.value = []
+      }
+
+      // 填充已入库因子数据范围（未配置按不授权处理）
+      const admittedCanView: string[] = result.data.admitted_can_view || []
+      if (admittedCanView.includes('*')) {
+        admittedScopeMode.value = 'all'
+        selectedAdmittedViewers.value = []
+      } else if (admittedCanView.length > 0) {
+        admittedScopeMode.value = 'custom'
+        selectedAdmittedViewers.value = [...admittedCanView]
+      } else {
+        admittedScopeMode.value = 'none'
+        selectedAdmittedViewers.value = []
       }
       
       console.log('✅ 用户权限已加载')

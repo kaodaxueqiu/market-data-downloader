@@ -65,6 +65,7 @@ export const allMenus: MenuItem[] = [
       { id: 'private_warehouse', name: '私有数据仓库', path: '/factor-library/private-warehouse', icon: null },
       { id: 'factor_plaza', name: '因子广场', path: '/factor-library/plaza', icon: null },
       { id: 'research_results', name: '研究成果', path: '/factor-library/research-results', icon: null },
+      { id: 'admitted_factors_global', name: '已入库因子', path: '/factor-library/admitted-factors-global', icon: null },
       { id: 'factor_backtest', name: '单因子回测', path: '/factor-library/backtest/submit', icon: null },
       { id: 'backtest_tasks', name: '任务详情', path: '/factor-library/backtest/tasks', icon: null },
       { id: 'expression_dict', name: '表达式字典', path: '/factor-library/expression-dict', icon: null },

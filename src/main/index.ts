@@ -6239,6 +6239,54 @@ ipcMain.handle('backtest:getAdmittedFactorDetail', async (_event, factorId: stri
   }
 })
 
+// 已入库因子全局列表（按审核池筛选，缺省 zz1000；范围由网关按 admitted_can_view 控制）
+ipcMain.handle('backtest:listAdmittedFactorsAll', async (_event, admissionPool = 'zz1000') => {
+  try {
+    const apiKey = getDefaultApiKeyForBacktest()
+    if (!apiKey) return { success: false, error: '未找到API Key' }
+    const response = await axios.post(
+      'http://61.151.241.233:8080/api/v1/audit/admitted-factors/list-all',
+      { admission_pool: admissionPool },
+      { headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey }, timeout: 60000 }
+    )
+    return { success: true, data: response.data }
+  } catch (error: any) {
+    const status = error.response?.status
+    return {
+      success: false,
+      status,
+      error: status === 403
+        ? (error.response?.data?.error === '无权访问已入库因子' ? '无权访问已入库因子' : '无权访问已入库因子（未授权接口权限或数据范围）')
+        : error.response?.data?.message || error.response?.data?.error || error.message || '获取已入库因子失败'
+    }
+  }
+})
+
+// 已入库因子全局详情
+ipcMain.handle('backtest:getAdmittedFactorDetailAll', async (_event, factorId: string, admissionPool = 'zz1000') => {
+  try {
+    const apiKey = getDefaultApiKeyForBacktest()
+    if (!apiKey) return { success: false, error: '未找到API Key' }
+    const response = await axios.post(
+      'http://61.151.241.233:8080/api/v1/audit/admitted-factors/detail-all',
+      { factor_id: factorId, admission_pool: admissionPool },
+      { headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey }, timeout: 60000 }
+    )
+    return { success: true, data: response.data }
+  } catch (error: any) {
+    const status = error.response?.status
+    return {
+      success: false,
+      status,
+      error: status === 404
+        ? '因子不存在或不在可见范围内'
+        : status === 403
+          ? (error.response?.data?.error === '无权访问已入库因子' ? '无权访问已入库因子' : '无权访问已入库因子（未授权接口权限或数据范围）')
+          : error.response?.data?.message || error.response?.data?.error || error.message || '获取因子详情失败'
+    }
+  }
+})
+
 // 回测: 获取预设股票池列表
 ipcMain.handle('backtest:getStockPools', async () => {
   try {

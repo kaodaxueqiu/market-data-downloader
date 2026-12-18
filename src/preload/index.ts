@@ -293,6 +293,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.invoke('backtest:listAdmittedFactors', admissionPool),
     getAdmittedFactorDetail: (factorId: string, admissionPool = 'zz1000') =>
       ipcRenderer.invoke('backtest:getAdmittedFactorDetail', factorId, admissionPool),
+    listAdmittedFactorsAll: (admissionPool = 'zz1000') =>
+      ipcRenderer.invoke('backtest:listAdmittedFactorsAll', admissionPool),
+    getAdmittedFactorDetailAll: (factorId: string, admissionPool = 'zz1000') =>
+      ipcRenderer.invoke('backtest:getAdmittedFactorDetailAll', factorId, admissionPool),
     getStockPools: () => ipcRenderer.invoke('backtest:getStockPools'),
     getPriceTypeOptions: () => ipcRenderer.invoke('backtest:getPriceTypeOptions'),
     getAdmissionConfig: () => ipcRenderer.invoke('backtest:getAdmissionConfig'),
@@ -932,6 +936,8 @@ declare global {
         myFactorCollinearity: (taskId: string, topK?: number, minOverlap?: number) => Promise<{ success: boolean; data?: any; error?: string }>
         listAdmittedFactors: (admissionPool?: string) => Promise<{ success: boolean; data?: any; status?: number; error?: string }>
         getAdmittedFactorDetail: (factorId: string, admissionPool?: string) => Promise<{ success: boolean; data?: any; status?: number; error?: string }>
+        listAdmittedFactorsAll: (admissionPool?: string) => Promise<{ success: boolean; data?: any; status?: number; error?: string }>
+        getAdmittedFactorDetailAll: (factorId: string, admissionPool?: string) => Promise<{ success: boolean; data?: any; status?: number; error?: string }>
         getStockPools: () => Promise<{ success: boolean; data?: Array<{ id: string; name: string; description: string; start_date: string }>; error?: string }>
         getPriceTypeOptions: () => Promise<{ success: boolean; data?: { rebalance_price_types?: Array<{ value: string; label: string; description?: string; category?: string }>; buy_price_types: Array<{ value: string; label: string; description?: string; category?: string }>; sell_price_types: Array<{ value: string; label: string; description?: string; category?: string }>; benchmarks?: Array<{ value: string; label: string; description?: string }>; time_filter_presets?: Array<{ name: string; start: string; end: string; description?: string }> }; error?: string }>
         getDailyMetrics: (taskId: string, params?: { page?: number; page_size?: number; start_date?: string; end_date?: string }) => Promise<{ success: boolean; data?: any; error?: string }>

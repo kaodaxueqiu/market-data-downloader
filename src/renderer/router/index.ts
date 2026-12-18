@@ -85,6 +85,13 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../views/FactorLibrary/ResearchResults.vue'),
         meta: { menuId: 'research_results' }
       },
+      // 已入库因子（全局视角）
+      {
+        path: 'admitted-factors-global',
+        name: 'AdmittedFactorsGlobal',
+        component: () => import('../views/FactorLibrary/AdmittedFactorsGlobal.vue'),
+        meta: { menuId: 'admitted_factors_global' }
+      },
       // 回测引擎配置（容器页，子路由承载三级 tab）
       {
         path: 'engine-config/cache',
